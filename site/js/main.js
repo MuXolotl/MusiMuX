@@ -40,6 +40,40 @@ function initOsTabs() {
   select(ua.includes("mac") ? "macos" : ua.includes("linux") ? "linux" : "windows");
 }
 
+function initLinuxFormatTabs() {
+  const tabs = document.querySelectorAll(".linux-format-tab[data-linux-format]");
+  const panels = document.querySelectorAll(".linux-format-panel[data-linux-format-panel]");
+  if (tabs.length === 0 || panels.length === 0) return;
+
+  const select = (format) => {
+    tabs.forEach((tab) => {
+      const selected = tab.dataset.linuxFormat === format;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.linuxFormatPanel !== format;
+    });
+  };
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => select(tab.dataset.linuxFormat));
+    tab.addEventListener("keydown", (event) => {
+      let nextIndex;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = tabs.length - 1;
+      else return;
+
+      event.preventDefault();
+      tabs[nextIndex].focus();
+      select(tabs[nextIndex].dataset.linuxFormat);
+    });
+  });
+}
+
 function initNav() {
   const btn = document.querySelector(".nav-toggle");
   const links = document.querySelector(".nav-links");
@@ -72,6 +106,7 @@ function initShots() {
 document.addEventListener("DOMContentLoaded", () => {
   initNav();
   initOsTabs();
+  initLinuxFormatTabs();
   initShots();
   loadReleases();
 });

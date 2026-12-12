@@ -22,12 +22,12 @@ on:
         default: 'main'
         type: string
       build_linux_amd64:
-        description: 'Собрать Linux x64 (.deb, .AppImage)'
+        description: 'Собрать Linux x64 (.deb, .rpm, Arch Linux, AppImage)'
         required: false
         type: boolean
         default: true
       build_linux_arm64:
-        description: 'Собрать Linux ARM64 (.deb, .AppImage)'
+        description: 'Собрать Linux ARM64 (.deb, .rpm, Arch Linux, AppImage)'
         required: false
         type: boolean
         default: true
@@ -118,6 +118,7 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
 
       - name: 🦀 Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -130,9 +131,9 @@ jobs:
           VERSION="${{ github.event.inputs.version }}"
           export VERSION
           echo "Version: $VERSION"
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-          sed -i.bak "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" src-tauri/tauri.conf.json && rm -f src-tauri/tauri.conf.json.bak
-          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" src-tauri/Cargo.toml && rm -f src-tauri/Cargo.toml.bak
+          npm version --prefix desktop "$VERSION" --no-git-tag-version --allow-same-version
+          sed -i.bak "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" desktop/src-tauri/tauri.conf.json && rm -f desktop/src-tauri/tauri.conf.json.bak
+          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" desktop/src-tauri/Cargo.toml && rm -f desktop/src-tauri/Cargo.toml.bak
           # Запасная версия в разметке зеркала сайта: при загрузке страницы её
           # подменяет releases.json, но без сети читается именно этот текст.
           # Проверка после подстановки: sed без совпадений ошибкой не считается
@@ -185,7 +186,7 @@ jobs:
           PY
           git config user.name  'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add CHANGELOG.md package.json package-lock.json Cargo.lock src-tauri/tauri.conf.json src-tauri/Cargo.toml .public-sync/site/index.html .public-sync/site/download.html
+          git add CHANGELOG.md desktop/package.json desktop/package-lock.json Cargo.lock desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml .public-sync/site/index.html .public-sync/site/download.html
           git diff --staged --quiet || git commit -m "chore: release v$VERSION [skip ci]"
           git tag "v$VERSION" || echo "Tag v$VERSION already exists"
           git push --follow-tags origin HEAD:main || git push origin HEAD:main
@@ -207,8 +208,8 @@ jobs:
         run: |
           items=()
           add() { items+=("{\"platform\":\"$1\",\"args\":\"$2\",\"job_name\":\"$3\"}"); }
-          [[ "$BUILD_LINUX_AMD64" == "true" ]]   && add ubuntu-22.04     ""                                 linux-amd64
-          [[ "$BUILD_LINUX_ARM64" == "true" ]]   && add ubuntu-22.04-arm ""                                 linux-arm64
+          [[ "$BUILD_LINUX_AMD64" == "true" ]]   && add ubuntu-22.04     "--bundles deb,appimage,rpm,pacman" linux-amd64
+          [[ "$BUILD_LINUX_ARM64" == "true" ]]   && add ubuntu-22.04-arm "--bundles deb,appimage,rpm,pacman" linux-arm64
           [[ "$BUILD_WINDOWS_AMD64" == "true" ]] && add windows-latest   ""                                 windows-amd64
           [[ "$BUILD_MACOS_ARM64" == "true" ]]   && add macos-latest     "--target aarch64-apple-darwin"    macos-arm64
           [[ "$BUILD_MACOS_AMD64" == "true" ]]   && add macos-latest     "--target x86_64-apple-darwin"     macos-amd64
@@ -261,6 +262,7 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
 
       - name: 🦀 Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -283,10 +285,10 @@ jobs:
         run: |
           VERSION="${{ needs.version.outputs.version }}"
           export VERSION
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-          sed -i.bak "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" src-tauri/tauri.conf.json && rm -f src-tauri/tauri.conf.json.bak
-          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" src-tauri/Cargo.toml && rm -f src-tauri/Cargo.toml.bak
-          grep -q "\"version\": \"$VERSION\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json: версия не проставлена" >&2; exit 1; }
+          npm version --prefix desktop "$VERSION" --no-git-tag-version --allow-same-version
+          sed -i.bak "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" desktop/src-tauri/tauri.conf.json && rm -f desktop/src-tauri/tauri.conf.json.bak
+          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" desktop/src-tauri/Cargo.toml && rm -f desktop/src-tauri/Cargo.toml.bak
+          grep -q "\"version\": \"$VERSION\"" desktop/src-tauri/tauri.conf.json || { echo "tauri.conf.json: версия не проставлена" >&2; exit 1; }
           # MSI (WiX) принимает только числовую версию: 0.13.0-beta.1 -> 0.13.0.1.
           # Версия приложения остаётся прежней; сопоставление нужно только для MSI.
           base="${VERSION%%-*}"
@@ -301,68 +303,69 @@ jobs:
           echo "MSI version: $wix"
 
       - name: 📦 Install frontend dependencies
+        working-directory: desktop
         run: npm ci
 
       - name: 📁 Create binaries directory
-        run: mkdir -p src-tauri/binaries
+        run: mkdir -p desktop/src-tauri/binaries
         shell: bash
 
       - name: 📥 Download FFmpeg Sidecar (Windows)
         if: matrix.job_name == 'windows-amd64'
         shell: bash
         run: |
-          curl -L --fail --retry 5 --retry-all-errors --retry-delay 5 -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-windows-x64.zip
+          curl -L -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-windows-x64.zip
           unzip -q ffmpeg-temp.zip
-          mv ffmpeg.exe src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe
+          mv ffmpeg.exe desktop/src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe
           rm -f ffmpeg-temp.zip
 
       - name: 📥 Download FFmpeg Sidecar (Linux x64)
         if: matrix.job_name == 'linux-amd64'
         shell: bash
         run: |
-          curl -L --fail --retry 5 --retry-all-errors --retry-delay 5 -o ffmpeg-temp.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
+          curl -L -o ffmpeg-temp.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
           tar -xJf ffmpeg-temp.tar.xz
           FFMPEG_BIN=ffmpeg-master-latest-linux64-lgpl/bin/ffmpeg
-          mv "$FFMPEG_BIN" src-tauri/binaries/ffmpeg-x86_64-unknown-linux-gnu
-          chmod +x src-tauri/binaries/ffmpeg-x86_64-unknown-linux-gnu
+          mv "$FFMPEG_BIN" desktop/src-tauri/binaries/ffmpeg-x86_64-unknown-linux-gnu
+          chmod +x desktop/src-tauri/binaries/ffmpeg-x86_64-unknown-linux-gnu
           rm -rf ffmpeg-master-latest-linux64-lgpl ffmpeg-temp.tar.xz
 
       - name: 📥 Download FFmpeg Sidecar (Linux ARM64)
         if: matrix.job_name == 'linux-arm64'
         shell: bash
         run: |
-          curl -L --fail --retry 5 --retry-all-errors --retry-delay 5 -o ffmpeg-temp.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-lgpl.tar.xz
+          curl -L -o ffmpeg-temp.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-lgpl.tar.xz
           tar -xJf ffmpeg-temp.tar.xz
           FFMPEG_BIN=ffmpeg-master-latest-linuxarm64-lgpl/bin/ffmpeg
-          mv "$FFMPEG_BIN" src-tauri/binaries/ffmpeg-aarch64-unknown-linux-gnu
-          chmod +x src-tauri/binaries/ffmpeg-aarch64-unknown-linux-gnu
+          mv "$FFMPEG_BIN" desktop/src-tauri/binaries/ffmpeg-aarch64-unknown-linux-gnu
+          chmod +x desktop/src-tauri/binaries/ffmpeg-aarch64-unknown-linux-gnu
           rm -rf ffmpeg-master-latest-linuxarm64-lgpl ffmpeg-temp.tar.xz
 
       - name: 📥 Download FFmpeg Sidecar (macOS Intel)
         if: matrix.job_name == 'macos-amd64'
         shell: bash
         run: |
-          curl -L --fail --retry 5 --retry-all-errors --retry-delay 5 -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-osx-x64.zip
+          curl -L -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-osx-x64.zip
           unzip -q ffmpeg-temp.zip
-          mv ffmpeg src-tauri/binaries/ffmpeg-x86_64-apple-darwin
-          chmod +x src-tauri/binaries/ffmpeg-x86_64-apple-darwin
+          mv ffmpeg desktop/src-tauri/binaries/ffmpeg-x86_64-apple-darwin
+          chmod +x desktop/src-tauri/binaries/ffmpeg-x86_64-apple-darwin
           rm -f ffmpeg-temp.zip
 
       - name: 📥 Download FFmpeg Sidecar (macOS ARM64)
         if: matrix.job_name == 'macos-arm64'
         shell: bash
         run: |
-          curl -L --fail --retry 5 --retry-all-errors --retry-delay 5 -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-osx-arm64.zip
+          curl -L -o ffmpeg-temp.zip https://github.com/Tyrrrz/FFmpegBin/releases/download/8.1.2/ffmpeg-osx-arm64.zip
           unzip -q ffmpeg-temp.zip
-          mv ffmpeg src-tauri/binaries/ffmpeg-aarch64-apple-darwin
-          chmod +x src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+          mv ffmpeg desktop/src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+          chmod +x desktop/src-tauri/binaries/ffmpeg-aarch64-apple-darwin
           rm -f ffmpeg-temp.zip
 
       - name: Проверка FFmpeg (локальный MP3 и HLS по сети)
         shell: bash
         run: |
           shopt -s nullglob
-          FILES=(src-tauri/binaries/ffmpeg-*)
+          FILES=(desktop/src-tauri/binaries/ffmpeg-*)
           if [ "${#FILES[@]}" -ne 1 ]; then
             echo "Ожидался один файл FFmpeg, найдено: ${#FILES[@]}"
             exit 1
@@ -386,6 +389,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
           NO_STRIP: "true"
         with:
+          projectPath: desktop
           args: ${{ matrix.args }} --config ${{ runner.temp }}/wix-version.json
 
       - name: 📝 Rename artifacts
@@ -403,7 +407,7 @@ jobs:
           # Установщики + updater-артефакты (.app.tar.gz для macOS, подписи .sig).
           # Только из bundle/ — иначе find цепляет сырой бинарник target/release/app.exe.
           find target -type f -path "*/bundle/*" \
-            \( -name "*.msi" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" \
+            \( -name "*.msi" -o -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.rpm" -o -name "*.dmg" \
                -o -name "*.app.tar.gz" -o -name "*.exe.sig" -o -name "*.AppImage.sig" -o -name "*.app.tar.gz.sig" \) \
             ! -name "*.zip" | while read -r f; do
             base=$(basename "$f")
@@ -417,7 +421,80 @@ jobs:
             cp "$f" "artifacts/MusiMuX-${VERSION}-${PLATFORM}.${ext}"
             echo "✅ MusiMuX-${VERSION}-${PLATFORM}.${ext}"
           done
+          case "${{ matrix.job_name }}" in
+            linux-amd64) ARCH="x86_64" ;;
+            linux-arm64) ARCH="aarch64" ;;
+            *) ARCH="" ;;
+          esac
+          if [ -n "$ARCH" ]; then
+            PACMAN_ARCHIVE="target/release/bundle/pacman/MusiMuX_${VERSION}_${ARCH}.tar.gz"
+            test -f "$PACMAN_ARCHIVE"
+          fi
           ls -la artifacts/
+
+      # Tauri's pacman bundle contains a PKGBUILD and install tree, not a pacman-ready package.
+      # Build the .pkg.tar.zst with makepkg from that generated recipe and local bundle.
+      - name: 📦 Build installable Arch Linux package
+        if: ${{ startsWith(matrix.platform, 'ubuntu') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.version.outputs.version }}"
+          case "${{ matrix.job_name }}" in
+            linux-amd64) ARCH="x86_64"; DOCKER_PLATFORM="linux/amd64" ;;
+            linux-arm64) ARCH="aarch64"; DOCKER_PLATFORM="linux/arm64" ;;
+            *) echo "Unexpected Linux build: ${{ matrix.job_name }}" >&2; exit 1 ;;
+          esac
+
+          PACKAGE_DIR="$RUNNER_TEMP/pacman-package"
+          mkdir -p "$PACKAGE_DIR"
+          cp target/release/bundle/pacman/PKGBUILD "$PACKAGE_DIR/PKGBUILD"
+          cp "target/release/bundle/pacman/MusiMuX_${VERSION}_${ARCH}.tar.gz" \
+            "$PACKAGE_DIR/MusiMuX-${VERSION}-linux-${ARCH}.pacman.tar.gz"
+
+          python3 - "$PACKAGE_DIR/PKGBUILD" "$ARCH" <<'PY'
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          arch = sys.argv[2]
+          source_var = f"source_{arch}="
+          expected_url = (
+              'https://github.com/MuXolotl/MusiMuX/releases/download/v${_pkgver}/'
+              'MusiMuX-${_pkgver}-linux-${CARCH}.pacman.tar.gz'
+          )
+          local_url = 'file:///build/MusiMuX-${_pkgver}-linux-${CARCH}.pacman.tar.gz'
+          lines = path.read_text().splitlines()
+          matches = [i for i, line in enumerate(lines) if line.startswith(source_var)]
+          if len(matches) != 1 or expected_url not in lines[matches[0]]:
+              raise SystemExit(f"PKGBUILD: expected one generated source URL for {arch}")
+          lines[matches[0]] = lines[matches[0]].replace(expected_url, local_url, 1)
+          path.write_text("\n".join(lines) + "\n")
+          PY
+
+          docker run --rm \
+            --platform "$DOCKER_PLATFORM" \
+            --env EXPECTED_ARCH="$ARCH" \
+            --volume "$PACKAGE_DIR:/build" \
+            --workdir /build \
+            menci/archlinuxarm:base-devel \
+            bash -euo pipefail -c '
+              if [ "$(uname -m)" != "$EXPECTED_ARCH" ]; then
+                echo "Container architecture mismatch: expected $EXPECTED_ARCH, got $(uname -m)" >&2
+                exit 1
+              fi
+              useradd --create-home builder
+              chown -R builder:builder /build
+              su builder -s /bin/bash -c "makepkg --noconfirm --cleanbuild --nodeps"
+            '
+
+          mapfile -t PACKAGES < <(find "$PACKAGE_DIR" -maxdepth 1 -type f -name '*.pkg.tar.zst')
+          if [ "${#PACKAGES[@]}" -ne 1 ]; then
+            echo "Expected one Arch package, found ${#PACKAGES[@]}" >&2
+            exit 1
+          fi
+          cp "${PACKAGES[0]}" "artifacts/MusiMuX-${VERSION}-linux-${ARCH}.pkg.tar.zst"
+          ls -lh "artifacts/MusiMuX-${VERSION}-linux-${ARCH}.pkg.tar.zst"
 
       - name: 📝 Build release body
         shell: bash
@@ -466,8 +543,8 @@ jobs:
           | Windows x64 | [EXE](${BASE}/MusiMuX-${VERSION}-windows-x64.exe) · [MSI](${BASE}/MusiMuX-${VERSION}-windows-x64.msi) |
           | macOS Apple Silicon | [DMG](${BASE}/MusiMuX-${VERSION}-macos-arm64.dmg) |
           | macOS Intel | [DMG](${BASE}/MusiMuX-${VERSION}-macos-intel.dmg) |
-          | Linux x64 | [AppImage](${BASE}/MusiMuX-${VERSION}-linux-x64.AppImage) · [DEB](${BASE}/MusiMuX-${VERSION}-linux-x64.deb) |
-          | Linux ARM64 | [AppImage](${BASE}/MusiMuX-${VERSION}-linux-arm64.AppImage) · [DEB](${BASE}/MusiMuX-${VERSION}-linux-arm64.deb) |
+          | Linux x64 | [DEB](${BASE}/MusiMuX-${VERSION}-linux-x64.deb) · [RPM](${BASE}/MusiMuX-${VERSION}-linux-x64.rpm) · [Arch Linux](${BASE}/MusiMuX-${VERSION}-linux-x86_64.pkg.tar.zst) · [AppImage](${BASE}/MusiMuX-${VERSION}-linux-x64.AppImage) |
+          | Linux ARM64 | [DEB](${BASE}/MusiMuX-${VERSION}-linux-arm64.deb) · [RPM](${BASE}/MusiMuX-${VERSION}-linux-arm64.rpm) · [Arch Linux](${BASE}/MusiMuX-${VERSION}-linux-aarch64.pkg.tar.zst) · [AppImage](${BASE}/MusiMuX-${VERSION}-linux-arm64.AppImage) |
 
           ## Что изменилось
 
@@ -486,6 +563,20 @@ jobs:
           \`\`\`bash
           sudo apt install ./MusiMuX-${VERSION}-linux-x64.deb
           \`\`\`
+
+          RPM устанавливается через dnf из папки со скачанным файлом — зависимости подтянутся автоматически:
+
+          \`\`\`bash
+          sudo dnf install ./MusiMuX-${VERSION}-linux-x64.rpm
+          \`\`\`
+
+          На Arch Linux установите готовый пакет pacman:
+
+          \`\`\`bash
+          sudo pacman -U ./MusiMuX-${VERSION}-linux-x86_64.pkg.tar.zst
+          \`\`\`
+
+          Для ARM64 в имени пакета вместо \`x86_64\` — \`aarch64\`.
 
           AppImage нужно сделать исполняемым перед запуском:
 
@@ -612,7 +703,11 @@ jobs:
               "linux-deb":             "${BASE}/MusiMuX-${VERSION}-linux-x64.deb",
               "linux-appimage":        "${BASE}/MusiMuX-${VERSION}-linux-x64.AppImage",
               "linux-arm64-deb":       "${BASE}/MusiMuX-${VERSION}-linux-arm64.deb",
-              "linux-arm64-appimage":  "${BASE}/MusiMuX-${VERSION}-linux-arm64.AppImage"
+              "linux-arm64-appimage":  "${BASE}/MusiMuX-${VERSION}-linux-arm64.AppImage",
+              "linux-rpm":             "${BASE}/MusiMuX-${VERSION}-linux-x64.rpm",
+              "linux-arm64-rpm":       "${BASE}/MusiMuX-${VERSION}-linux-arm64.rpm",
+              "linux-pacman":          "${BASE}/MusiMuX-${VERSION}-linux-x86_64.pkg.tar.zst",
+              "linux-arm64-pacman":    "${BASE}/MusiMuX-${VERSION}-linux-aarch64.pkg.tar.zst"
             }
           }
           EOF

@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://muxolotl.github.io/MusiMuX/images/og.jpg">
   <link rel="icon" type="image/png" href="images/icon.png">
   <link rel="apple-touch-icon" href="images/icon.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=20261209-linux-tabs">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -46,7 +46,7 @@
 <section class="page-head">
   <div class="wrap">
     <span class="eyebrow">Скачать</span>
-    <h1>MusiMuX <span data-version>0.16.0</span></h1>
+    <h1>MusiMuX <span data-version>0.17.1</span></h1>
     <p>Выберите свою систему — ссылки ведут на файлы последнего релиза на GitHub. Бесплатно и без рекламы.</p>
   </div>
 </section>
@@ -85,41 +85,96 @@
     <div class="install">
       <p>Установка обычная: откройте .dmg двойным кликом и перетащите MusiMuX в папку «Программы». Но сборка не подписана, поэтому первый запуск macOS заблокирует. Попробуйте открыть приложение, а затем разрешите его в настройках: «Конфиденциальность и безопасность» → «Открыть всё равно». В macOS до 15-й версии работает и правый клик по приложению → «Открыть».</p>
       <p>Или вообще без блокировки: снимите карантин со скачанного файла в Терминале ещё до его открытия:</p>
-      <pre><code>xattr -dr com.apple.quarantine ~/Downloads/MusiMuX-<span data-version>0.16.0</span>-macos-arm64.dmg</code></pre>
+      <pre><code>xattr -dr com.apple.quarantine ~/Downloads/MusiMuX-<span data-version>0.17.1</span>-macos-arm64.dmg</code></pre>
       <p>Для Mac с процессором Intel в имени файла вместо <code>arm64</code> — <code>intel</code>.</p>
     </div>
     <div class="panel-foot"><span>macOS 10.15 и новее</span><a href="https://github.com/MuXolotl/MusiMuX/releases" target="_blank" rel="noopener noreferrer">Все релизы →</a></div>
   </div>
 
   <div class="panel" data-os="linux" hidden>
-    <div class="dl-grid">
+    <div class="linux-format-tabs" role="tablist" aria-label="Формат установки Linux">
+      <button class="linux-format-tab active" type="button" role="tab" id="linux-deb-tab" aria-controls="linux-deb-panel" aria-selected="true" data-linux-format="deb">Debian / Ubuntu</button>
+      <button class="linux-format-tab" type="button" role="tab" id="linux-rpm-tab" aria-controls="linux-rpm-panel" aria-selected="false" tabindex="-1" data-linux-format="rpm">Fedora / RHEL</button>
+      <button class="linux-format-tab" type="button" role="tab" id="linux-pacman-tab" aria-controls="linux-pacman-panel" aria-selected="false" tabindex="-1" data-linux-format="pacman">Arch Linux</button>
+      <button class="linux-format-tab" type="button" role="tab" id="linux-appimage-tab" aria-controls="linux-appimage-panel" aria-selected="false" tabindex="-1" data-linux-format="appimage">AppImage</button>
+    </div>
+
+    <section class="linux-format-panel" id="linux-deb-panel" role="tabpanel" aria-labelledby="linux-deb-tab" data-linux-format-panel="deb" tabindex="0">
+      <div class="dl-grid">
         <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-deb" target="_blank" rel="noopener noreferrer">
           <span class="ic"><svg width="18" height="18"><use href="#i-download"/></svg></span>
           <span><b>Debian / Ubuntu .deb</b><span>x64</span></span>
         </a>
-        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-appimage" target="_blank" rel="noopener noreferrer">
-          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
-          <span><b>AppImage</b><span>x64, без установки</span></span>
-        </a>
-    </div>
-    <div class="dl-grid">
         <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-arm64-deb" target="_blank" rel="noopener noreferrer">
           <span class="ic"><svg width="18" height="18"><use href="#i-download"/></svg></span>
           <span><b>Debian / Ubuntu .deb</b><span>ARM64</span></span>
         </a>
+      </div>
+      <div class="install">
+        <p>Установка через apt из папки со скачанным файлом:</p>
+        <pre><code>sudo apt install ./MusiMuX-<span data-version>0.17.1</span>-linux-x64.deb</code></pre>
+        <p>Для ARM64 выберите соответствующий файл:</p>
+        <pre><code>sudo apt install ./MusiMuX-<span data-version>0.17.1</span>-linux-arm64.deb</code></pre>
+      </div>
+    </section>
+
+    <section class="linux-format-panel" id="linux-rpm-panel" role="tabpanel" aria-labelledby="linux-rpm-tab" data-linux-format-panel="rpm" tabindex="0" hidden>
+      <div class="dl-grid">
+        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-rpm" target="_blank" rel="noopener noreferrer">
+          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+          <span><b>Fedora / RHEL .rpm</b><span>x64</span></span>
+        </a>
+        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-arm64-rpm" target="_blank" rel="noopener noreferrer">
+          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+          <span><b>Fedora / RHEL .rpm</b><span>ARM64</span></span>
+        </a>
+      </div>
+      <div class="install">
+        <p>В Fedora и других системах с dnf зависимости подтянутся автоматически:</p>
+        <pre><code>sudo dnf install ./MusiMuX-<span data-version>0.17.1</span>-linux-x64.rpm</code></pre>
+        <p>Для ARM64 выберите соответствующий файл:</p>
+        <pre><code>sudo dnf install ./MusiMuX-<span data-version>0.17.1</span>-linux-arm64.rpm</code></pre>
+      </div>
+    </section>
+
+    <section class="linux-format-panel" id="linux-pacman-panel" role="tabpanel" aria-labelledby="linux-pacman-tab" data-linux-format-panel="pacman" tabindex="0" hidden>
+      <div class="dl-grid">
+        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-pacman" target="_blank" rel="noopener noreferrer">
+          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+          <span><b>Arch Linux</b><span>x86_64</span></span>
+        </a>
+        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-arm64-pacman" target="_blank" rel="noopener noreferrer">
+          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+          <span><b>Arch Linux ARM</b><span>aarch64</span></span>
+        </a>
+      </div>
+      <div class="install">
+        <p>Установите готовый пакет командой pacman:</p>
+        <pre><code>sudo pacman -U ./MusiMuX-<span data-version>0.17.1</span>-linux-x86_64.pkg.tar.zst</code></pre>
+        <p>Для ARM64 имя файла заканчивается на <code>linux-aarch64.pkg.tar.zst</code>.</p>
+        <pre><code>sudo pacman -U ./MusiMuX-<span data-version>0.17.1</span>-linux-aarch64.pkg.tar.zst</code></pre>
+      </div>
+    </section>
+
+    <section class="linux-format-panel" id="linux-appimage-panel" role="tabpanel" aria-labelledby="linux-appimage-tab" data-linux-format-panel="appimage" tabindex="0" hidden>
+      <div class="dl-grid">
+        <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-appimage" target="_blank" rel="noopener noreferrer">
+          <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+          <span><b>AppImage</b><span>x64</span></span>
+        </a>
         <a class="dl" href="https://github.com/MuXolotl/MusiMuX/releases" data-download="linux-arm64-appimage" target="_blank" rel="noopener noreferrer">
           <span class="ic"><svg width="18" height="18"><use href="#i-package"/></svg></span>
-          <span><b>AppImage</b><span>ARM64, без установки</span></span>
+          <span><b>AppImage</b><span>ARM64</span></span>
         </a>
-    </div>
-    <div class="install">
-      <p>Пакет .deb правильно ставить через apt из папки со скачанным файлом — зависимости подтянутся сами:</p>
-      <pre><code>sudo apt install ./MusiMuX-<span data-version>0.16.0</span>-linux-x64.deb</code></pre>
-      <p>AppImage установка не нужна: разрешите файлу исполнение и запускайте.</p>
-      <pre><code>chmod +x MusiMuX-<span data-version>0.16.0</span>-linux-x64.AppImage
-./MusiMuX-<span data-version>0.16.0</span>-linux-x64.AppImage</code></pre>
-      <p>Для ARM64 в именах файлов вместо <code>x64</code> — <code>arm64</code>. Если AppImage не запускается на свежем Ubuntu, ему не хватает библиотеки FUSE 2: <code>sudo apt install libfuse2</code>.</p>
-    </div>
+      </div>
+      <div class="install">
+        <p>Разрешите запуск файла:</p>
+        <pre><code>chmod +x MusiMuX-<span data-version>0.17.1</span>-linux-x64.AppImage
+./MusiMuX-<span data-version>0.17.1</span>-linux-x64.AppImage</code></pre>
+        <p>Для ARM64 используйте файл с <code>linux-arm64</code> в имени. Если AppImage не запускается на Ubuntu, может понадобиться FUSE 2: <code>sudo apt install libfuse2</code>.</p>
+      </div>
+    </section>
+
     <div class="panel-foot"><span>Linux x64 и ARM64</span><a href="https://github.com/MuXolotl/MusiMuX/releases" target="_blank" rel="noopener noreferrer">Все релизы →</a></div>
   </div>
 
@@ -147,6 +202,6 @@
     <span>© 2026 MuXolotl</span>
   </div>
 </footer>
-<script src="js/main.js"></script>
+<script src="js/main.js?v=20261209-linux-tabs"></script>
 </body>
 </html>
