@@ -493,7 +493,7 @@ jobs:
               useradd --create-home builder
               chown -R builder:builder /build
               cp /etc/makepkg.conf /tmp/makepkg.conf
-              printf '\\nPKGDEST=/build\\nPKGEXT=.pkg.tar.zst\\n' >> /tmp/makepkg.conf
+              printf "%s\n" "PKGDEST=/build" "PKGEXT=.pkg.tar.zst" >> /tmp/makepkg.conf
               su builder -s /bin/bash -c "makepkg --config /tmp/makepkg.conf --noconfirm --cleanbuild --nodeps"
               mapfile -t packages < <(find /build -maxdepth 1 -type f -name "*.pkg.tar.zst" -print)
               if [ "${#packages[@]}" -ne 1 ]; then
